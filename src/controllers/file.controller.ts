@@ -9,7 +9,8 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { s3, S3_BUCKET } from "../services/s3_client.js";
 import { DeleteObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
-import { allowedExtensions, file_types, getPresignedUrl } from "../helpers/helper.js";
+import { getPresignedUrl } from "../helpers/helper.js";
+import { allowedExtensions, file_types } from "../helpers/constants.js";
 
 const uploadFiles = async (req: Request, res: Response) => {
   const uploadedKeys: string[] = [];

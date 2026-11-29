@@ -1,0 +1,1 @@
+ALTER TABLE "payments" ADD COLUMN "subscription_id" varchar(225);
