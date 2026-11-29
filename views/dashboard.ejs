@@ -106,7 +106,8 @@
 
       button,
       input,
-      select {
+      select,
+      textarea {
         font: inherit;
         color: inherit;
       }
@@ -314,12 +315,19 @@
         background: var(--soft);
       }
 
+      /* Profile avatar: keep accent bg + white text even on hover */
       .av {
-        background: var(--acc);
-        color: #fff;
-        border-color: var(--acc);
+        background: var(--acc) !important;
+        color: #fff !important;
+        border-color: var(--acc) !important;
         font-weight: 700;
         position: relative;
+      }
+
+      .av:hover {
+        background: var(--accd) !important;
+        color: #fff !important;
+        border-color: var(--accd) !important;
       }
 
       .account-menu {
@@ -642,6 +650,17 @@
         background: var(--accd);
       }
 
+      /* Secondary solid button – works in both themes */
+      .sec {
+        background: var(--soft);
+        color: var(--acc);
+        border: 1px solid transparent;
+      }
+
+      .sec:hover {
+        border-color: var(--acc);
+      }
+
       .ghost {
         border: 1px solid var(--line);
         background: var(--card);
@@ -675,7 +694,7 @@
         font-size: 14px;
       }
 
-      /* ===== Preview overlay (theme-aware + transparent) ===== */
+      /* ===== Preview overlay ===== */
       .pv {
         position: fixed;
         inset: 0;
@@ -725,6 +744,16 @@
         background: var(--soft);
       }
 
+      .btn2.primary {
+        background: var(--acc);
+        color: #fff;
+        border-color: var(--acc);
+      }
+
+      .btn2.primary:hover {
+        background: var(--accd);
+      }
+
       .pvb {
         flex: 1;
         overflow: auto;
@@ -750,7 +779,6 @@
         box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
       }
 
-      /* Video / Audio players */
       .media-wrap {
         width: min(960px, 100%);
         max-height: calc(100vh - 140px);
@@ -772,7 +800,7 @@
         width: min(480px, 100%);
       }
 
-      /* Code / text viewer */
+      /* Code / text viewer + editor */
       .code-viewer {
         width: min(920px, 100%);
         max-height: calc(100vh - 140px);
@@ -794,6 +822,13 @@
         display: flex;
         justify-content: space-between;
         align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .code-meta .actions {
+        display: flex;
+        gap: 8px;
       }
 
       .code-body {
@@ -809,6 +844,24 @@
         color: var(--preview-ink);
         white-space: pre-wrap;
         word-break: break-word;
+        tab-size: 2;
+      }
+
+      .code-editor {
+        flex: 1;
+        width: 100%;
+        min-height: 320px;
+        border: 0;
+        outline: 0;
+        resize: none;
+        padding: 18px 20px;
+        font-family:
+          "SF Mono", "Fira Code", "Cascadia Code", ui-monospace, Menlo,
+          Consolas, monospace;
+        font-size: 13.5px;
+        line-height: 1.55;
+        color: var(--preview-ink);
+        background: var(--code-bg);
         tab-size: 2;
       }
 
@@ -1292,7 +1345,6 @@
         file: "#ececec",
       };
 
-      // Allowed text/code extensions for in-browser preview
       const TEXT_EXTS = new Set([
         ".c",
         ".h",
@@ -1367,7 +1419,6 @@
         ".m",
       ]);
 
-      // ---------- State ----------
       const S = {
         view: "drive",
         folderId: null,
@@ -1381,9 +1432,10 @@
         drag: null,
         profile: null,
         billing: "yearly",
+        editingFileId: null,
+        editingOriginalContent: "",
       };
 
-      // ---------- Persistence ----------
       function loadPrefs() {
         try {
           const prefs = JSON.parse(
@@ -1416,7 +1468,6 @@
         );
       }
 
-      // ---------- Helpers ----------
       function toast(msg) {
         const d = document.createElement("div");
         d.className = "toast";
@@ -1541,7 +1592,6 @@
         return json;
       }
 
-      // ---------- Profile ----------
       async function loadProfile() {
         try {
           const res = await api("/user/profile");
@@ -1603,7 +1653,6 @@
         window.location.href = "/login";
       }
 
-      // ---------- Data ----------
       async function loadFolders() {
         const res = await api("/folder");
         S.folderTree = res.data || [];
@@ -1674,7 +1723,6 @@
         return path;
       }
 
-      // ---------- Navigation ----------
       function setView(v) {
         S.view = v;
         S.folderId = null;
@@ -1715,7 +1763,6 @@
         savePrefs();
       }
 
-      // ---------- Drag & Drop ----------
       function onDragStart(e, type, id) {
         if (S.view === "trash") {
           e.preventDefault();
@@ -1832,7 +1879,6 @@
         }
       }
 
-      // ---------- Cards ----------
       function cardFolder(f, isTrash = false) {
         const actions = isTrash
           ? `<button title="Restore" onclick="restoreFolder('${f.id}')">↩</button>
@@ -1901,7 +1947,6 @@
           </div>`;
       }
 
-      // ---------- Render ----------
       function render() {
         const q = ($("#q").value || "").toLowerCase().trim();
         const ct = $("#ct");
@@ -1990,7 +2035,6 @@
         ct.innerHTML = html;
       }
 
-      // ---------- Actions ----------
       async function refresh() {
         S.loading = true;
         render();
@@ -2018,7 +2062,8 @@
             <h2>Create new</h2>
             <div class="row" style="flex-direction:column;gap:10px">
               <button class="pri" onclick="$('#up').click();closeModal()">⬆ Upload files</button>
-              <button class="pri" style="background:var(--ink)" onclick="showCreateFolder()">📁 New folder</button>
+              <button class="sec" onclick="showCreateFile()">📄 New text file</button>
+              <button class="sec" onclick="showCreateFolder()">📁 New folder</button>
             </div>
             <div class="row"><button class="ghost" onclick="closeModal()">Cancel</button></div>
           </div>
@@ -2046,6 +2091,36 @@
             i.focus();
             i.onkeydown = (e) => {
               if (e.key === "Enter") createFolder();
+            };
+          }
+        }, 40);
+      }
+
+      function showCreateFile() {
+        $("#md").innerHTML = `
+        <div class="modal" onclick="if(event.target===this)closeModal()">
+          <div class="mb">
+            <h2>New text file</h2>
+            <div class="fld">
+              <label>File name</label>
+              <input id="mi" placeholder="e.g. notes.txt" value="Untitled.txt" autofocus>
+            </div>
+            <p style="font-size:12px;color:var(--mut);margin-top:-6px;margin-bottom:8px">
+              Tip: include an extension (.txt, .md, .json, .js, …)
+            </p>
+            <div class="row">
+              <button class="ghost" onclick="closeModal()">Cancel</button>
+              <button class="pri" onclick="createTextFile()">Create</button>
+            </div>
+          </div>
+        </div>`;
+        setTimeout(() => {
+          const i = $("#mi");
+          if (i) {
+            i.focus();
+            i.select();
+            i.onkeydown = (e) => {
+              if (e.key === "Enter") createTextFile();
             };
           }
         }, 40);
@@ -2131,6 +2206,63 @@
         }
       }
 
+      async function createTextFile() {
+        let name = ($("#mi")?.value || "").trim();
+        if (!name) return toast("Enter a file name");
+        if (!getExt(name)) name += ".txt";
+
+        // Backend rejects size <= 0 — use a single newline as initial content
+        const initialContent = "\n";
+        const blob = new Blob([initialContent], { type: "text/plain" });
+        const file = new File([blob], name, { type: "text/plain" });
+
+        closeModal();
+
+        try {
+          toast("Creating…");
+          const form = new FormData();
+          form.append("files", file);
+          if (S.folderId) form.append("folderId", S.folderId);
+
+          const res = await api("/file/upload", { method: "POST", body: form });
+          toast("File created");
+
+          await loadFiles(S.folderId);
+          await loadProfile();
+          render();
+
+          // Open the newly created file in the editor
+          const created = Array.isArray(res.data) ? res.data[0] : null;
+          if (created?.id) {
+            // Ensure the file is in S.files with correct shape
+            const existing = S.files.find((f) => f.id === created.id);
+            if (!existing) {
+              S.files.push({
+                ...created,
+                t: kindFromMime(
+                  created.mimeType,
+                  created.originalName || created.name,
+                ),
+                displayName: created.originalName || created.name,
+                url: null, // will be loaded on preview if needed
+              });
+            }
+            // Re-fetch so we have a presigned URL
+            await loadFiles(S.folderId);
+            previewFile(created.id);
+            // Switch into edit mode shortly after preview loads
+            setTimeout(() => {
+              const f = S.files.find((x) => x.id === created.id);
+              if (f && isTextPreviewable(f)) {
+                enterEditMode(created.id);
+              }
+            }, 400);
+          }
+        } catch (err) {
+          toast(err.message || "Could not create file");
+        }
+      }
+
       async function renameFolder(id) {
         const name = ($("#mi")?.value || "").trim();
         if (!name) return toast("Enter a folder name");
@@ -2202,7 +2334,7 @@
             method: "DELETE",
           });
           toast("File moved to trash");
-          await loadProfile(); // refresh storage
+          await loadProfile();
           await refresh();
         } catch (err) {
           toast(err.message || "Could not move file to trash");
@@ -2220,6 +2352,7 @@
         } catch (err) {
           toast(err.message || "Could not restore folder");
         }
+        fw;
       }
 
       async function hardDeleteFolder(id) {
@@ -2238,37 +2371,53 @@
       }
 
       async function handleUpload(fileList) {
-        if (!fileList?.length) return;
+        if (!fileList?.length) return null;
         const form = new FormData();
         [...fileList].forEach((f) => form.append("files", f));
         if (S.folderId) form.append("folderId", S.folderId);
         try {
           toast("Uploading…");
-          await api("/file/upload", { method: "POST", body: form });
+          const res = await api("/file/upload", { method: "POST", body: form });
           toast(fileList.length + " file(s) uploaded");
           await loadFiles(S.folderId);
           await loadProfile();
           render();
+          return res;
         } catch (err) {
           toast(err.message || "Upload failed");
+          return null;
+        } finally {
+          $("#up").value = "";
         }
-        $("#up").value = "";
       }
 
-      function downloadFile(id) {
+      async function downloadFile(id) {
         const f =
           S.files.find((x) => x.id === id) ||
           (S.trashedFiles || []).find((x) => x.id === id);
         if (!f?.url) return toast("No download URL");
-        const a = document.createElement("a");
-        a.href = f.url;
-        a.download = f.displayName || f.name;
-        a.target = "_blank";
-        a.rel = "noopener";
-        document.body.append(a);
-        a.click();
-        a.remove();
-        toast("Downloading…");
+        const filename = f.displayName || f.name || "download";
+
+        try {
+          toast("Downloading…");  
+          const res = await fetch(f.url);
+          if (!res.ok) throw new Error("Failed to fetch file");
+
+          const blob = await res.blob();
+          const objectUrl = URL.createObjectURL(blob);
+
+          const a = document.createElement("a");
+          a.href = objectUrl;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+
+          setTimeout(() => URL.revokeObjectURL(objectUrl), 2000);
+        } catch (err) {
+          console.error(err);
+          toast(err.message || "Download failed");
+        }
       }
 
       async function restoreFile(id) {
@@ -2293,14 +2442,14 @@
             method: "DELETE",
           });
           toast("File permanently deleted");
-          await loadProfile(); // critical: update storage after permanent delete
+          await loadProfile();
           await refresh();
         } catch (err) {
           toast(err.message || "Could not delete file");
         }
       }
 
-      // ---------- Preview (full type support) ----------
+      // ---------- Preview + text editing ----------
       function loadSheetJS() {
         return new Promise((resolve, reject) => {
           if (window.XLSX) return resolve(window.XLSX);
@@ -2415,29 +2564,28 @@
         }
       }
 
-      async function previewText(f, container) {
+      async function previewText(f, container, startInEdit = false) {
         container.innerHTML = `<div style="color:var(--preview-ink);text-align:center"><div class="spinner" style="margin:0 auto 12px"></div>Loading…</div>`;
         try {
           if (!f.url) throw new Error("No file URL available");
           const res = await fetch(f.url);
           if (!res.ok) throw new Error("Failed to fetch file");
           let text = await res.text();
-          // Cap very large files for UI safety
           const maxChars = 400000;
           let truncated = false;
           if (text.length > maxChars) {
             text = text.slice(0, maxChars);
             truncated = true;
           }
+          S.editingFileId = f.id;
+          S.editingOriginalContent = text;
           const ext = getExt(f.displayName || f.name) || "text";
-          container.innerHTML = `
-            <div class="code-viewer">
-              <div class="code-meta">
-                <span>${esc(ext)} · ${fmtSize(f.size)}${truncated ? " · preview truncated" : ""}</span>
-                <span>${esc(f.displayName)}</span>
-              </div>
-              <pre class="code-body">${esc(text)}</pre>
-            </div>`;
+
+          if (startInEdit) {
+            renderTextEditor(container, f, text, ext, truncated);
+          } else {
+            renderTextViewer(container, f, text, ext, truncated);
+          }
         } catch (err) {
           console.error(err);
           container.innerHTML = `
@@ -2447,6 +2595,103 @@
             <p>Could not load this file for preview.<br>${esc(err.message || "Unknown error")}</p>
             <button class="pri" style="margin-top:20px" onclick="downloadFile('${f.id}')">⬇ Download</button>
           </div>`;
+        }
+      }
+
+      function renderTextViewer(container, f, text, ext, truncated) {
+        container.innerHTML = `
+          <div class="code-viewer">
+            <div class="code-meta">
+              <span>${esc(ext)} · ${fmtSize(f.size)}${truncated ? " · preview truncated" : ""}</span>
+              <div class="actions">
+                <button class="btn2" onclick="enterEditMode('${f.id}')">✎ Edit</button>
+              </div>
+            </div>
+            <pre class="code-body">${esc(text)}</pre>
+          </div>`;
+      }
+
+      function renderTextEditor(container, f, text, ext, truncated) {
+        container.innerHTML = `
+          <div class="code-viewer">
+            <div class="code-meta">
+              <span>Editing · ${esc(ext)}${truncated ? " · was truncated" : ""}</span>
+              <div class="actions">
+                <button class="btn2" onclick="cancelEditMode('${f.id}')">Cancel</button>
+                <button class="btn2 primary" onclick="saveTextFile('${f.id}')">💾 Save</button>
+              </div>
+            </div>
+            <textarea id="text-editor" class="code-editor" spellcheck="false">${esc(text)}</textarea>
+          </div>`;
+        const ta = document.getElementById("text-editor");
+        if (ta) {
+          ta.focus();
+          // place cursor at end
+          ta.setSelectionRange(ta.value.length, ta.value.length);
+        }
+      }
+
+      function enterEditMode(id) {
+        const f = S.files.find((x) => x.id === id);
+        if (!f) return;
+        const container = document.getElementById("text-preview");
+        if (!container) return;
+        const ext = getExt(f.displayName || f.name) || "text";
+        renderTextEditor(container, f, S.editingOriginalContent, ext, false);
+      }
+
+      function cancelEditMode(id) {
+        const f = S.files.find((x) => x.id === id);
+        if (!f) return;
+        const container = document.getElementById("text-preview");
+        if (!container) return;
+        const ext = getExt(f.displayName || f.name) || "text";
+        renderTextViewer(container, f, S.editingOriginalContent, ext, false);
+      }
+
+      async function saveTextFile(id) {
+        const f = S.files.find((x) => x.id === id);
+        if (!f) return toast("File not found");
+        const ta = document.getElementById("text-editor");
+        if (!ta) return;
+
+        const newContent = ta.value;
+        if (newContent === S.editingOriginalContent) {
+          toast("No changes to save");
+          cancelEditMode(id);
+          return;
+        }
+
+        try {
+          toast("Saving…");
+
+          // Upload new version with same name into same folder
+          const name = f.displayName || f.name || "file.txt";
+          const mime = f.mimeType || "text/plain";
+          const blob = new Blob([newContent], { type: mime });
+          const file = new File([blob], name, { type: mime });
+          const form = new FormData();
+          form.append("files", file);
+          if (f.folderId) form.append("folderId", f.folderId);
+          else if (S.folderId) form.append("folderId", S.folderId);
+
+          await api("/file/upload", { method: "POST", body: form });
+
+          // Permanently remove the old file so we don't leave duplicates
+          try {
+            await api("/file/" + encodeURIComponent(id) + "?soft=0", {
+              method: "DELETE",
+            });
+          } catch (delErr) {
+            console.warn("Old file cleanup failed:", delErr);
+          }
+
+          toast("File saved");
+          closePreview();
+          await loadProfile();
+          await refresh();
+        } catch (err) {
+          toast(err.message || "Could not save file");
         }
       }
 
@@ -2478,7 +2723,7 @@
           asyncHandler = (container) => previewSheet(f, container);
         } else if (isTextPreviewable(f) && f.url) {
           body = `<div id="text-preview" style="width:100%;height:100%;display:grid;place-items:center"></div>`;
-          asyncHandler = (container) => previewText(f, container);
+          asyncHandler = (container) => previewText(f, container, false);
         } else {
           body = `
             <div class="preview-fallback">
@@ -2512,6 +2757,8 @@
       }
 
       function closePreview() {
+        S.editingFileId = null;
+        S.editingOriginalContent = "";
         $("#pv").innerHTML = "";
       }
 
@@ -2654,7 +2901,6 @@
           </div>`;
       }
 
-      // ---------- Drag & drop upload ----------
       const ct = $("#ct");
       ["dragover", "dragenter"].forEach((ev) => {
         ct.addEventListener(ev, (e) => {
@@ -2685,7 +2931,6 @@
         }
       });
 
-      // ---------- Init ----------
       (async function init() {
         loadPrefs();
         $$(".nav").forEach((b) =>
